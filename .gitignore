@@ -59,7 +59,7 @@ coverage.txt
 
 # Local build output for Go modules
 # (if you build executables named after the module, ignore them)
-secureflow
+/secureflow
 
 # SecureFlow generated files
 enc_keys/

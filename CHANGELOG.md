@@ -1,9 +1,9 @@
 # Changelog
 
-## v1.4.1
+## v1.4.2
 
 ### Fixed
-- The GitHub Action failed to load ("Unrecognized named-value: 'secrets'") in every earlier release. Pin `@v1.4.1` or later.
+- The GitHub Action failed to load ("Unrecognized named-value: 'secrets'") in every earlier release. Pin `@v1.4.2` or later.
 - On Windows, the GitHub Action rejected valid downloads with "Checksum mismatch".
 
 ### Added

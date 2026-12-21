@@ -119,7 +119,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Decrypt secrets
-        uses: MayR-Labs/secureflow-go@v1.4.1
+        uses: MayR-Labs/secureflow-go@v1.4.2
         with:
           password: ${{ secrets.SECUREFLOW_PASSWORD }}
           # config: secureflow.prod.yaml   # optional
@@ -133,13 +133,13 @@ Other modes:
 
 ```yaml
 # Verify the password without touching real files
-- uses: MayR-Labs/secureflow-go@v1.4.1
+- uses: MayR-Labs/secureflow-go@v1.4.2
   with:
     command: test
     password: ${{ secrets.SECUREFLOW_PASSWORD }}
 
 # Just install the CLI and drive it yourself
-- uses: MayR-Labs/secureflow-go@v1.4.1
+- uses: MayR-Labs/secureflow-go@v1.4.2
   with:
     command: install
 - run: secureflow decrypt --config secureflow.staging.yaml --non-interactive

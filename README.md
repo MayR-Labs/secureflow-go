@@ -424,7 +424,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Decrypt secrets
-        uses: MayR-Labs/secureflow-go@v1.4.1
+        uses: MayR-Labs/secureflow-go@v1.4.2
         with:
           password: ${{ secrets.SECUREFLOW_PASSWORD }}
 
@@ -440,7 +440,7 @@ jobs:
 | `command` | `decrypt` | `decrypt`, `test`, `encrypt`, or `install` (install only). |
 | `config` | `secureflow.yaml` | Config file path, relative to `working-directory`. |
 | `working-directory` | `.` | Directory to run in (useful for monorepos). |
-| `version` | pinned tag, else `latest` | SecureFlow release to install, e.g. `v1.4.1`. |
+| `version` | pinned tag, else `latest` | SecureFlow release to install, e.g. `v1.4.2`. |
 | `args` | — | Extra arguments for the command. |
 | `verify-provenance` | `true` | Verify the binary's GitHub build-provenance attestation (v1.3.0+), on top of the SHA-256 checksum. |
 
@@ -448,7 +448,7 @@ Outputs: `version` (installed version) and `path` (path to the binary).
 
 > **Why an action and not a reusable workflow?** A reusable workflow (`workflow_call`) runs as a separate job on a separate machine, so the decrypted files would not exist in your build job. The action runs as a step inside your job.
 
-Pin to a release tag (`@v1.4.1`) or a commit SHA rather than `@main` so a change on `main` can't alter your pipeline.
+Pin to a release tag (`@v1.4.2`) or a commit SHA rather than `@main` so a change on `main` can't alter your pipeline.
 
 ### Method 1: Local Installation
 
