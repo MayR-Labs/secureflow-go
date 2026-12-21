@@ -8,8 +8,9 @@ import (
 )
 
 var (
-	// Version information
-	Version = "1.3.0"
+	// Version is set at build time with -ldflags "-X .../cmd.Version=vX.Y.Z";
+	// see useModuleVersion for `go install` builds.
+	Version = "dev"
 
 	// Global flags
 	cfgFile        string
@@ -32,6 +33,8 @@ and service credentials for local and CI/CD use.`,
 
 // Execute adds all child commands to the root command and sets flags appropriately
 func Execute() {
+	useModuleVersion()
+	rootCmd.Version = Version
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

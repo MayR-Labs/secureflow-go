@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Install with Homebrew, Scoop or winget. See the README for the commands.
+- `go install github.com/MayR-Labs/secureflow-go/cmd/secureflow@latest`, which installs the binary as `secureflow`.
+- Windows ARM64 binaries, and an archive for every platform with the licence, README and changelog.
+
+### Changed
+- Binaries built with `go install` report the version they were built from in `secureflow --version`.
+
 ## v1.3.0
 
 ### Added

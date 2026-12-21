@@ -1,0 +1,150 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+#
+# Release config shared by every MayR Labs Go tool. Keep it identical across
+# the repos: only the tool's name, description and version variable differ.
+#
+# Pushing a v* tag runs .github/workflows/release.yml, which runs GoReleaser to:
+#   - build every platform and publish the GitHub release
+#   - update the Homebrew tap (MayR-Labs/homebrew-tap) and the Scoop bucket
+#     (MayR-Labs/scoop-bucket), when PACKAGE_REPOS_TOKEN is set
+#   - open a pull request on microsoft/winget-pkgs, when WINGET_TOKEN is set
+#
+# Try it locally without publishing: goreleaser release --snapshot --clean
+version: 2
+
+project_name: secureflow
+
+builds:
+  - id: secureflow
+    main: ./cmd/secureflow
+    binary: secureflow
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/MayR-Labs/secureflow-go/cmd.Version={{ .Tag }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  # Archives, for Homebrew, Scoop and winget
+  - id: archives
+    ids: [secureflow]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+  # Bare binaries (secureflow-linux-amd64, …), the names install.sh and the
+  # GitHub Actions download: keep these names stable
+  - id: binaries
+    ids: [secureflow]
+    formats: [binary]
+    name_template: "{{ .Binary }}-{{ .Os }}-{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  footer: |
+
+    ## Install
+
+    **macOS and Linux, with Homebrew**
+    ```bash
+    brew install mayr-labs/tap/secureflow
+    ```
+
+    **Windows, with Scoop**
+    ```powershell
+    scoop bucket add mayr-labs https://github.com/MayR-Labs/scoop-bucket
+    scoop install mayr-labs/secureflow
+    ```
+
+    **Windows, with winget**
+    ```powershell
+    winget install MayRLabs.SecureFlow
+    ```
+
+    **Linux, macOS or Git Bash, with the install script**
+    ```bash
+    curl -sSL https://raw.githubusercontent.com/MayR-Labs/secureflow-go/main/install.sh | bash
+    ```
+
+    **With Go**
+    ```bash
+    go install github.com/MayR-Labs/secureflow-go/cmd/secureflow@{{ .Tag }}
+    ```
+
+    Or download a file below. Every file is listed in `checksums.txt`, and you can check it was built by this repository's release workflow:
+    ```bash
+    gh attestation verify secureflow-linux-amd64 --repo MayR-Labs/secureflow-go
+    ```
+
+    The full history is in the [CHANGELOG](https://github.com/MayR-Labs/secureflow-go/blob/main/CHANGELOG.md).
+
+homebrew_casks:
+  - name: secureflow
+    ids: [archives]
+    repository:
+      owner: MayR-Labs
+      name: homebrew-tap
+      token: '{{ index .Env "PACKAGE_REPOS_TOKEN" }}'
+    directory: Casks
+    homepage: https://opensource.mlabs.ng/packages/secureflow
+    description: "Encrypt the sensitive files in your repo and decrypt them in CI/CD."
+    license: MIT
+    commit_msg_template: "secureflow {{ .Tag }}"
+    skip_upload: '{{ if index .Env "PACKAGE_REPOS_TOKEN" }}false{{ else }}true{{ end }}'
+    hooks:
+      post:
+        # The binaries are not notarized: clear the quarantine flag so macOS
+        # lets them run
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/secureflow"]
+          end
+
+scoops:
+  - name: secureflow
+    ids: [archives]
+    repository:
+      owner: MayR-Labs
+      name: scoop-bucket
+      token: '{{ index .Env "PACKAGE_REPOS_TOKEN" }}'
+    directory: bucket
+    homepage: https://opensource.mlabs.ng/packages/secureflow
+    description: "Encrypt the sensitive files in your repo and decrypt them in CI/CD."
+    license: MIT
+    commit_msg_template: "secureflow {{ .Tag }}"
+    skip_upload: '{{ if index .Env "PACKAGE_REPOS_TOKEN" }}false{{ else }}true{{ end }}'
+
+winget:
+  - name: SecureFlow
+    package_identifier: MayRLabs.SecureFlow
+    ids: [archives]
+    publisher: MLabs Technologies Ltd
+    publisher_url: https://opensource.mlabs.ng
+    short_description: "Encrypt the sensitive files in your repo and decrypt them in CI/CD."
+    homepage: https://opensource.mlabs.ng/packages/secureflow
+    license: MIT
+    license_url: https://github.com/MayR-Labs/secureflow-go/blob/main/LICENSE
+    release_notes_url: https://github.com/MayR-Labs/secureflow-go/releases/tag/{{ .Tag }}
+    commit_msg_template: "New version: MayRLabs.SecureFlow {{ .Version }}"
+    skip_upload: '{{ if index .Env "WINGET_TOKEN" }}false{{ else }}true{{ end }}'
+    repository:
+      owner: MayR-Labs
+      name: winget-pkgs
+      branch: "secureflow-{{ .Version }}"
+      token: '{{ index .Env "WINGET_TOKEN" }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master

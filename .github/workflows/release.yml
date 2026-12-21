@@ -1,5 +1,7 @@
 name: Release
 
+# Shared by every MayR Labs Go tool: the build itself lives in .goreleaser.yaml
+
 on:
   push:
     tags:
@@ -22,123 +24,61 @@ jobs:
       attestations: write  # store the provenance attestation
     steps:
       - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.24'
-
-      - name: Get version
-        id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-
-      - name: Build binaries
-        run: |
-          # Create dist directory
-          mkdir -p dist
-          
-          # Build for Linux AMD64
-          GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X github.com/MayR-Labs/secureflow-go/cmd.Version=${{ steps.get_version.outputs.VERSION }}" -o dist/secureflow-linux-amd64 .
-          
-          # Build for Linux ARM64
-          GOOS=linux GOARCH=arm64 go build -ldflags="-s -w -X github.com/MayR-Labs/secureflow-go/cmd.Version=${{ steps.get_version.outputs.VERSION }}" -o dist/secureflow-linux-arm64 .
-          
-          # Build for macOS AMD64
-          GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w -X github.com/MayR-Labs/secureflow-go/cmd.Version=${{ steps.get_version.outputs.VERSION }}" -o dist/secureflow-darwin-amd64 .
-          
-          # Build for macOS ARM64 (Apple Silicon)
-          GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X github.com/MayR-Labs/secureflow-go/cmd.Version=${{ steps.get_version.outputs.VERSION }}" -o dist/secureflow-darwin-arm64 .
-          
-          # Build for Windows AMD64
-          GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X github.com/MayR-Labs/secureflow-go/cmd.Version=${{ steps.get_version.outputs.VERSION }}" -o dist/secureflow-windows-amd64.exe .
-          
-          # Make binaries executable
-          chmod +x dist/secureflow-*
-          
-          # List built files
-          ls -lh dist/
+          # The newest Go release, so every binary has the latest standard
+          # library security fixes. go.mod only sets the minimum.
+          go-version: stable
+          check-latest: true
 
       - name: Run tests
         run: go test -race ./...
 
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
-        with:
-          subject-path: 'dist/secureflow-*'
-
-      - name: Generate checksums
+      - name: Release notes from CHANGELOG.md
+        # Takes this version's section, whichever heading style it uses:
+        # "## [1.2.0] - date", "## v1.2.0" or "## 1.2.0 (notes)"
         run: |
-          cd dist
-          sha256sum * > checksums.txt
-          cat checksums.txt
+          awk -v v="${GITHUB_REF_NAME#v}" '
+            /^## / {
+              if (found) exit
+              h = $0
+              sub(/^## +\[?v?/, "", h)
+              c = substr(h, length(v) + 1, 1)
+              if (substr(h, 1, length(v)) == v && (c == "" || c == "]" || c == " ")) { found = 1; next }
+            }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"; then
+            echo "No section for ${GITHUB_REF_NAME} in CHANGELOG.md." > "$RUNNER_TEMP/release-notes.md"
+          fi
+          cat "$RUNNER_TEMP/release-notes.md"
 
-      - name: Generate release notes
-        id: release_notes
-        run: |
-          cat > release_notes.md << 'EOF'
-          ## SecureFlow ${{ steps.get_version.outputs.VERSION }}
-          
-          ### Installation
-          
-          Download the appropriate binary for your platform below:
-          
-          #### Linux
-          ```bash
-          # AMD64
-          wget https://github.com/MayR-Labs/secureflow-go/releases/download/${{ steps.get_version.outputs.VERSION }}/secureflow-linux-amd64
-          chmod +x secureflow-linux-amd64
-          sudo mv secureflow-linux-amd64 /usr/local/bin/secureflow
-          
-          # ARM64
-          wget https://github.com/MayR-Labs/secureflow-go/releases/download/${{ steps.get_version.outputs.VERSION }}/secureflow-linux-arm64
-          chmod +x secureflow-linux-arm64
-          sudo mv secureflow-linux-arm64 /usr/local/bin/secureflow
-          ```
-          
-          #### macOS
-          ```bash
-          # Intel
-          wget https://github.com/MayR-Labs/secureflow-go/releases/download/${{ steps.get_version.outputs.VERSION }}/secureflow-darwin-amd64
-          chmod +x secureflow-darwin-amd64
-          sudo mv secureflow-darwin-amd64 /usr/local/bin/secureflow
-          
-          # Apple Silicon (M1/M2/M3)
-          wget https://github.com/MayR-Labs/secureflow-go/releases/download/${{ steps.get_version.outputs.VERSION }}/secureflow-darwin-arm64
-          chmod +x secureflow-darwin-arm64
-          sudo mv secureflow-darwin-arm64 /usr/local/bin/secureflow
-          ```
-          
-          #### Windows
-          Download `secureflow-windows-amd64.exe` and add it to your PATH.
-          
-          Or use the [installation script](https://github.com/MayR-Labs/secureflow-go#installation).
-          
-          ### Verify Installation
-          ```bash
-          secureflow --version
-          ```
-          
-          ### What's Changed
-          See the [CHANGELOG](https://github.com/MayR-Labs/secureflow-go/blob/main/CHANGELOG.md) for details.
-          
-          ### Verify your download
-          Check the SHA-256 against `checksums.txt`, or verify it was built by this repository's release workflow:
-          ```bash
-          gh attestation verify secureflow-linux-amd64 --repo MayR-Labs/secureflow-go
-          ```
-          EOF
-
-      - name: Create Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+      - name: Build and publish
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          files: |
-            dist/*
-          body_path: release_notes.md
-          draft: false
-          prerelease: false
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional: each is skipped while its secret is missing
+          PACKAGE_REPOS_TOKEN: ${{ secrets.PACKAGE_REPOS_TOKEN }}  # Homebrew tap and Scoop bucket
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}                # pull request to microsoft/winget-pkgs
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+
+  test-action:
+    name: Test the action against this release
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/action-test.yml

@@ -69,57 +69,46 @@ secureflow decrypt
 
 ## 🔧 Installation
 
-### Quick Install (Linux/macOS)
+### Package managers
 
-The easiest way to install SecureFlow:
+| With | Run |
+|---|---|
+| **Homebrew** (macOS, Linux) | `brew install mayr-labs/tap/secureflow` |
+| **winget** (Windows) | `winget install MayRLabs.SecureFlow` |
+| **Go** 1.24+ | `go install github.com/MayR-Labs/secureflow-go/cmd/secureflow@latest` |
+
+With **Scoop** (Windows):
+
+```powershell
+scoop bucket add mayr-labs https://github.com/MayR-Labs/scoop-bucket
+scoop install secureflow
+```
+
+### Install script (Linux, macOS)
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/MayR-Labs/secureflow-go/main/install.sh | bash
 ```
 
-Or with wget:
+The script detects your OS and CPU, downloads the latest release, verifies its SHA-256 checksum and installs it to `/usr/local/bin`. Set `INSTALL_DIR` to install somewhere else:
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/MayR-Labs/secureflow-go/main/install.sh | bash
+curl -sSL https://raw.githubusercontent.com/MayR-Labs/secureflow-go/main/install.sh | INSTALL_DIR="$HOME/.local/bin" bash
 ```
 
-### Manual Installation
+### Download a binary
 
-#### Download Pre-built Binary
+Every [release](https://github.com/MayR-Labs/secureflow-go/releases) has binaries for Linux, macOS and Windows, on x64 and ARM64. Check a download's build provenance with the GitHub CLI:
 
-Download the appropriate binary for your OS from the [Releases](https://github.com/MayR-Labs/secureflow-go/releases) page.
-
-**Linux (AMD64)**:
 ```bash
-wget https://github.com/MayR-Labs/secureflow-go/releases/latest/download/secureflow-linux-amd64
-chmod +x secureflow-linux-amd64
-sudo mv secureflow-linux-amd64 /usr/local/bin/secureflow
+gh attestation verify secureflow-darwin-arm64 --repo MayR-Labs/secureflow-go
 ```
 
-**macOS (Intel)**:
-```bash
-wget https://github.com/MayR-Labs/secureflow-go/releases/latest/download/secureflow-darwin-amd64
-chmod +x secureflow-darwin-amd64
-sudo mv secureflow-darwin-amd64 /usr/local/bin/secureflow
-```
-
-**macOS (Apple Silicon)**:
-```bash
-wget https://github.com/MayR-Labs/secureflow-go/releases/latest/download/secureflow-darwin-arm64
-chmod +x secureflow-darwin-arm64
-sudo mv secureflow-darwin-arm64 /usr/local/bin/secureflow
-```
-
-**Windows**:
-Download `secureflow-windows-amd64.exe` from the [Releases](https://github.com/MayR-Labs/secureflow-go/releases) page and add it to your PATH.
-
-#### Build from Source
+### Build from source
 
 ```bash
-git clone https://github.com/MayR-Labs/secureflow-go.git
-cd secureflow-go
-go build -o secureflow
-sudo mv secureflow /usr/local/bin/
+git clone https://github.com/MayR-Labs/secureflow-go && cd secureflow-go
+go build -o secureflow ./cmd/secureflow && sudo mv secureflow /usr/local/bin/
 ```
 
 ### Local Installation for CI/CD
