@@ -1,6 +1,9 @@
 # Changelog
 
-## v1.4.0
+## v1.4.1
+
+### Fixed
+- The GitHub Action failed to load ("Unrecognized named-value: 'secrets'") in every earlier release. Pin `@v1.4.1` or later.
 
 ### Added
 - Install with Homebrew, Scoop or winget. See the README for the commands.

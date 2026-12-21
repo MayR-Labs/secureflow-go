@@ -180,7 +180,7 @@ runs:
         esac
 
         if [ -z "${SECUREFLOW_PASSWORD:-}" ]; then
-          echo "::error::The 'password' input is required for '$SF_COMMAND'. Pass it from a secret: password: \${{ secrets.SECUREFLOW_PASSWORD }}"
+          echo "::error::The 'password' input is required for '$SF_COMMAND'. Pass it from a secret, e.g. secrets.SECUREFLOW_PASSWORD."
           exit 1
         fi
         echo "::add-mask::${SECUREFLOW_PASSWORD}"
