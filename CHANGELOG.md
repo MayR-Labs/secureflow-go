@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.4.0
 
 ### Added
 - Install with Homebrew, Scoop or winget. See the README for the commands.
