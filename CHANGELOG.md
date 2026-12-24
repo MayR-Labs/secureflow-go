@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Security
+- Updated `golang.org/x/crypto` to v0.59.0, which fixes published vulnerabilities in its SSH packages. SecureFlow only uses the library's PBKDF2 package, so earlier releases were not affected. Existing encrypted files still decrypt.
+
+### Changed
+- Installing with `go install` or building from source needs Go 1.26 or later.
+
 ## v1.4.2
 
 ### Fixed

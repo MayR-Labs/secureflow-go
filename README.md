@@ -75,7 +75,7 @@ secureflow decrypt
 |---|---|
 | **Homebrew** (macOS, Linux) | `brew install mayr-labs/tap/secureflow` |
 | **winget** (Windows) | `winget install MayRLabs.SecureFlow` |
-| **Go** 1.24+ | `go install github.com/MayR-Labs/secureflow-go/cmd/secureflow@latest` |
+| **Go** 1.26+ | `go install github.com/MayR-Labs/secureflow-go/cmd/secureflow@latest` |
 
 With **Scoop** (Windows):
 
