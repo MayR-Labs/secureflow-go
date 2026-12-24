@@ -76,3 +76,6 @@ secureflow.yaml
 
 .env
 .env.*
+
+# MayR Labs session logs, kept on this computer only
+.mlabs/
