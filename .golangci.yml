@@ -1,0 +1,7 @@
+version: "2"
+
+linters:
+  exclusions:
+    presets:
+      # golangci-lint v1 ignored unchecked Close and os.Remove errors by default
+      - std-error-handling
