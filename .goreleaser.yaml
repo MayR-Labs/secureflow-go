@@ -7,7 +7,8 @@
 #   - build every platform and publish the GitHub release
 #   - update the Homebrew tap (MayR-Labs/homebrew-tap) and the Scoop bucket
 #     (MayR-Labs/scoop-bucket), when PACKAGE_REPOS_TOKEN is set
-#   - open a pull request on microsoft/winget-pkgs, when WINGET_TOKEN is set
+#   - put the winget manifests on our fork of winget-pkgs, when WINGET_TOKEN is
+#     set; the workflow then opens the pull request to Microsoft
 #
 # Try it locally without publishing: goreleaser release --snapshot --clean
 version: 2
@@ -142,9 +143,4 @@ winget:
       name: winget-pkgs
       branch: "secureflow-{{ .Version }}"
       token: '{{ .Env.WINGET_TOKEN }}'
-      pull_request:
-        enabled: true
-        base:
-          owner: microsoft
-          name: winget-pkgs
-          branch: master
+      # No pull_request here: release.yml opens it, so a refusal can't fail the release

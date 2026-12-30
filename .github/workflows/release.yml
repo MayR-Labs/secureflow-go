@@ -6,12 +6,11 @@ on:
   push:
     tags:
       - 'v*'
-  # Releases a tag again, without winget. For when winget refused the pull
-  # request: make the broken release a draft first.
+  # Offers a version to winget again, for when Microsoft refused it the first time
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag to release again, such as v1.2.3
+        description: Version to offer to winget again, such as v1.2.3
         required: true
         type: string
 
@@ -25,6 +24,7 @@ concurrency:
 jobs:
   release:
     name: Create Release
+    if: ${{ !inputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: write      # create the release
@@ -34,7 +34,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -51,22 +50,28 @@ jobs:
 
       - name: Release notes from CHANGELOG.md
         # Takes this version's section, whichever heading style it uses:
-        # "## [1.2.0] - date", "## v1.2.0" or "## 1.2.0 (notes)"
-        env:
-          TAG: ${{ inputs.tag || github.ref_name }}
+        # "## [1.2.0] - date", "## v1.2.0" or "## 1.2.0 (notes)". Without one, it
+        # takes what is under "## [Unreleased]".
         run: |
-          awk -v v="${TAG#v}" '
-            /^## / {
-              if (found) exit
-              h = $0
-              sub(/^## +\[?v?/, "", h)
-              c = substr(h, length(v) + 1, 1)
-              if (substr(h, 1, length(v)) == v && (c == "" || c == "]" || c == " ")) { found = 1; next }
-            }
-            found { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"; then
-            echo "No section for ${TAG} in CHANGELOG.md." > "$RUNNER_TEMP/release-notes.md"
+          section() {
+            awk -v v="$1" '
+              /^## / {
+                if (found) exit
+                h = $0
+                sub(/^## +\[?v?/, "", h)
+                c = substr(h, length(v) + 1, 1)
+                if (substr(h, 1, length(v)) == v && (c == "" || c == "]" || c == " ")) { found = 1; next }
+              }
+              found { print }
+            ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+            grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"
+          }
+          if section "${GITHUB_REF_NAME#v}"; then
+            :
+          elif section Unreleased; then
+            echo "::warning title=Changelog::CHANGELOG.md has no section for ${GITHUB_REF_NAME}, so the notes are what is under Unreleased."
+          else
+            echo "No section for ${GITHUB_REF_NAME} in CHANGELOG.md." > "$RUNNER_TEMP/release-notes.md"
           fi
           cat "$RUNNER_TEMP/release-notes.md"
 
@@ -78,21 +83,64 @@ jobs:
           args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: ${{ inputs.tag || github.ref_name }}
           # Optional: each is skipped while its secret is missing
           PACKAGE_REPOS_TOKEN: ${{ secrets.PACKAGE_REPOS_TOKEN }}  # Homebrew tap and Scoop bucket
-          WINGET_TOKEN: ${{ !inputs.tag && secrets.WINGET_TOKEN || '' }}  # pull request to microsoft/winget-pkgs
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}                # manifests on our fork of winget-pkgs
 
       - name: Attest build provenance
-        # Also when winget failed: the release is public by then
+        # Also when a package repository failed: the release is public by then
         if: ${{ !cancelled() && hashFiles('dist/checksums.txt') != '' }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist/checksums.txt
 
+  # On its own, because Microsoft can refuse the pull request (16 open ones per
+  # person is their limit), and that must not fail a release that is already out
+  winget:
+    name: Offer it to winget
+    needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || inputs.tag) }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          later() {
+            echo "::warning title=Not offered to winget::$1"
+            echo "**Not offered to winget.** $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          if [ -z "$GH_TOKEN" ]; then echo "WINGET_TOKEN is not set."; exit 0; fi
+          version=${TAG#v}
+          tool=${GITHUB_REPOSITORY#*/}
+          branch="${tool%-go}-$version"
+          # GoReleaser has put the manifests on this branch of our fork
+          if ! file=$(gh api "repos/MayR-Labs/winget-pkgs/compare/master...$branch" --jq '[.files[].filename | select(endswith(".installer.yaml"))][0] // ""') || [ -z "$file" ]; then
+            later "There are no manifests on the branch $branch of MayR-Labs/winget-pkgs."
+          fi
+          package=$(basename "$file" .installer.yaml)
+          url=$(gh api "repos/microsoft/winget-pkgs/pulls?state=all&head=MayR-Labs:$branch" --jq '[.[] | select(.state == "open" or .merged_at) | .html_url][0] // ""') || url=
+          if [ -n "$url" ]; then
+            echo "It is there already: $url"
+            exit 0
+          fi
+          if answer=$(gh api repos/microsoft/winget-pkgs/pulls --jq .html_url \
+            -f title="New version: $package $version" -f head="MayR-Labs:$branch" -f base=master \
+            -f body="Adds the manifests of $package $version, made by GoReleaser: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"); then
+            echo "Offered: $answer" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          me=$(gh api user --jq .login) || me=
+          open=$(gh api "search/issues?q=repo:microsoft/winget-pkgs+is:pr+is:open+author:$me" --jq .total_count) || open="an unknown number of"
+          later "Microsoft refused the pull request. $me has $open open there, and 16 is the limit. When there is room, run this workflow by hand with the tag $TAG."
+
   test-action:
     name: Test the action against this release
     needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     permissions:
       contents: read
     uses: ./.github/workflows/action-test.yml
